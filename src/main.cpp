@@ -26,7 +26,7 @@ const int ledGreen= 32;
 //Timer
 unsigned long startTime = 0;
 bool timerRunning = false;
-const float TIME_THRESHOLD = 300; 
+const float TIME_THRESHOLD = 1000; 
 
 //Vars
 bool armed;
@@ -43,9 +43,9 @@ void startTimer();
 
 void setup(){
     //Begin Serial for debugging 
-    Serial.begin(115200);
-    while (!Serial)
-        delay(10);  
+    //Serial.begin(115200);
+    //while (!Serial)
+        //delay(10);  
 
     //Servo
     s1.setPeriodHertz(50);
@@ -109,11 +109,11 @@ void loop(){
         cw(s1, 150);
     }
     
-    /*
+    
     if (abs(accel_z) < ACCEL_THRESHOLD){
         Serial.println("Free Fall Detected");
     }
-    */ 
+     
 
     //Serial.print("Accel: ");
     //Serial.println(accel_z);
