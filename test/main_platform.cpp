@@ -56,10 +56,10 @@ void loop() {
     //ccw(s1, s2, 90);
     delay(1000);
   }else{
-    //neutral(s1,90);
-    //neutral(s2,90);
-    //neutral(s3,90);
-    //neutral(s4,90);
+    neutral(s1,90);
+    neutral(s2,90);
+    neutral(s3,90);
+    neutral(s4,90);
   }
 }
 
