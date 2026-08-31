@@ -14,10 +14,13 @@ static const int BTN = 35;
 // Typical servo pulse range (adjust if needed)
 static const int SERVO_MIN_US = 500;
 static const int SERVO_MAX_US = 2400;
+static const int SERVO_1_2_OPEN_US = 1900;
+static const int SERVO_1_2_CLOSED_US = 1400;
 
 void ccw(Servo& a, Servo& b, int target);
 void cw(Servo& a, Servo& b, int target);
 void neutral(Servo& s, int neutral_pos);
+void writePairMicroseconds(Servo& a, Servo& b, int pulse_us);
 
 void setup() {
   Serial.begin(115200);
@@ -36,9 +39,8 @@ void setup() {
   s3.attach(P3, SERVO_MIN_US, SERVO_MAX_US);
   s4.attach(P4, SERVO_MIN_US, SERVO_MAX_US);
 
-  // Optional: start at neutral
-  s1.write(90);
-  s2.write(90);
+  // Start the release servos closed.
+  writePairMicroseconds(s1, s2, SERVO_1_2_CLOSED_US);
   s3.write(90);
   s4.write(90);
 }
@@ -51,13 +53,12 @@ void loop() {
     //ccw(s3, s4, 20);
     cw(s3, s4, 170);
 
-    cw(s1, s2, 170);
+    writePairMicroseconds(s1, s2, SERVO_1_2_OPEN_US);
     //ccw(s1, s2, 20);
     //ccw(s1, s2, 90);
     delay(1000);
   }else{
-    neutral(s1,90);
-    neutral(s2,90);
+    writePairMicroseconds(s1, s2, SERVO_1_2_CLOSED_US);
     neutral(s3,90);
     neutral(s4,90);
   }
@@ -97,4 +98,9 @@ void neutral(Servo& s, int neutral_pos) {
       delay(10);
     }
   }
+}
+
+void writePairMicroseconds(Servo& a, Servo& b, int pulse_us) {
+  a.writeMicroseconds(pulse_us);
+  b.writeMicroseconds(pulse_us);
 }

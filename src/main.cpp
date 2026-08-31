@@ -1,166 +1,146 @@
 #include <Arduino.h>
-#include <ESP32Servo.h>
 #include <Wire.h>
 #include <Adafruit_LSM6DSO32.h>
 #include <math.h>
 
-//Servo Init
-Servo s1;
-//Servo Pin
-static const int P1 = 8;
-//Servo Hz
+// Active PlatformIO payload flight firmware.
+// Board: ESP32-S3-MINI-1 using the ESP32-S3 DevKitM PlatformIO profile.
+
+static const int SERVO_PIN = 8;
+static const int SERVO_CHANNEL = 0;
+static const int SERVO_FREQ_HZ = 50;
+static const int SERVO_RES_BITS = 12;
 static const int SERVO_MIN_US = 500;
-static const int SERVO_MAX_US = 2400;
+static const int SERVO_MAX_US = 2500;
+static const int SERVO_ARMED_ANGLE = 100;
+static const int SERVO_RELEASE_ANGLE = 140;
+static const uint32_t SERVO_PERIOD_US = 20000;
 
-//Snag Wire
-static const int RELEASE = 5; //ZERO == NOT RELEASED
+static const int RELEASE_PIN = 5; // LOW means not released / not armed.
+static const int I2C_SDA_PIN = 15;
+static const int I2C_SCL_PIN = 14;
 
-//Accel Init
-Adafruit_LSM6DSO32 dso32;
+static const int LED_RED_PIN = 11;
+static const int LED_GREEN_PIN = 10;
 
-// LED GPIO
-const int ledRed = 11;
-const int ledGreen= 10;
+static const uint32_t RELEASE_DELAY_MS = 2000;
+static const float FREE_FALL_THRESHOLD = 0.3F;
 
-//Timer
-unsigned long startTime = 0;
-bool timerRunning = false;
-const float TIME_THRESHOLD = 1000;
+Adafruit_LSM6DSO32 imu;
 
-//Vars
-bool armed;
-bool release;
-float accel_z;
-const float ACCEL_THRESHOLD = 0.3;
+unsigned long releaseTimerStart = 0;
+bool releaseTimerRunning = false;
+bool releaseTriggered = false;
 
-//Prototype Functions
-void flash(int pin, int del);
-void ccw(Servo& a, int target);
-void cw(Servo& a, int target);
-void neutral(Servo& s, int neutral_pos);
-void startTimer();
+void configureStatusLeds();
+void configureServo();
+void configureImu();
+void startReleaseTimer();
+void writeServoAngle(int angle);
+void showImuFault();
+void updateTimerLed();
 
-void setup(){
-    //Begin Serial for debugging
-    Serial.begin(115200);
-    //while (!Serial)
-        //delay(10);
+void setup() {
+  Serial.begin(115200);
 
-    //Servo
-    s1.setPeriodHertz(50);
-    s1.attach(P1, SERVO_MIN_US, SERVO_MAX_US);
-    ccw(s1,90);
+#if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
+  Serial.setTxTimeoutMs(0);
+#endif
 
-    //Snag wire
-    pinMode(RELEASE, INPUT_PULLUP);
+  configureStatusLeds();
+  configureServo();
 
-    //Accel
-    //Begin over i2c
-    Wire.begin(15,14);
-    if (!dso32.begin_I2C()) {
-        while (1) {
-        delay(10);
-        }
-    }
-    //Set ranges
-    dso32.setAccelRange(LSM6DSO32_ACCEL_RANGE_8_G);
-    dso32.setGyroRange(LSM6DS_GYRO_RANGE_250_DPS);
-    dso32.setAccelDataRate(LSM6DS_RATE_12_5_HZ);
-    dso32.setGyroDataRate(LSM6DS_RATE_12_5_HZ);
+  pinMode(RELEASE_PIN, INPUT_PULLUP);
 
-    //Debug LEDs
-    pinMode(ledRed, OUTPUT);
-    pinMode(ledGreen, OUTPUT);
-    digitalWrite(ledRed, HIGH);
-    digitalWrite(ledGreen, LOW);
-
-    //Armed?
-    armed = digitalRead(RELEASE);
-    release = false;
+  Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+  configureImu();
 }
 
-void loop(){
-    //Collect Accel events
-    sensors_event_t gyro;
-    sensors_event_t temp;
-    sensors_event_t accel;
-    //Get data Accel
-    dso32.getEvent(&accel, &gyro, &temp);
-    accel_z = accel.acceleration.z;
+void loop() {
+  sensors_event_t accel;
+  sensors_event_t gyro;
+  sensors_event_t temp;
 
-    //Get data armed
-    armed = digitalRead(RELEASE);
+  imu.getEvent(&accel, &gyro, &temp);
 
-    //Detect free fall and start timer
-    if (armed && abs(accel_z) < ACCEL_THRESHOLD && !release){
-        Serial.println("Timer started");
-        release = true;
-        startTimer();
-    }
-    //Timer delay
-    if (timerRunning && millis() - startTime >= TIME_THRESHOLD && release) {
-        timerRunning = false;
-        digitalWrite(ledRed, LOW);
-        digitalWrite(ledGreen, HIGH);
-        Serial.println("Parachute Released");
-        cw(s1, 150);
-    }
+  float accelZ = accel.acceleration.z;
+  bool armed = digitalRead(RELEASE_PIN) == HIGH;
 
+  if (armed && fabsf(accelZ) < FREE_FALL_THRESHOLD && !releaseTriggered) {
+    Serial.println("Free Fall Detected | Timer started");
+    releaseTriggered = true;
+    startReleaseTimer();
+  }
 
-    if (abs(accel_z) < ACCEL_THRESHOLD){
-        Serial.println("Free Fall Detected");
-    }
+  if (releaseTimerRunning && millis() - releaseTimerStart >= RELEASE_DELAY_MS) {
+    releaseTimerRunning = false;
+    digitalWrite(LED_RED_PIN, LOW);
+    digitalWrite(LED_GREEN_PIN, HIGH);
+    Serial.println("Parachute Released");
+    writeServoAngle(SERVO_RELEASE_ANGLE);
+  } else if (releaseTimerRunning) {
+    updateTimerLed();
+  }
 
-
-    Serial.print("Accel: ");
-    Serial.println(accel_z);
+  Serial.print("Accel: ");
+  Serial.println(accelZ);
 }
 
-//Flashes LED with del seconds inbetween
-void flash(int pin, int del){
-  for (int i =0; i<5; i++){
-    digitalWrite(pin, HIGH);
-    delay(del);
-    digitalWrite(pin, LOW);
-    delay(del);
+void configureStatusLeds() {
+  pinMode(LED_RED_PIN, OUTPUT);
+  pinMode(LED_GREEN_PIN, OUTPUT);
+  digitalWrite(LED_RED_PIN, HIGH);
+  digitalWrite(LED_GREEN_PIN, LOW);
+}
+
+void configureServo() {
+  ledcSetup(SERVO_CHANNEL, SERVO_FREQ_HZ, SERVO_RES_BITS);
+  ledcAttachPin(SERVO_PIN, SERVO_CHANNEL);
+  writeServoAngle(SERVO_ARMED_ANGLE);
+}
+
+void configureImu() {
+  if (!imu.begin_I2C()) {
+    showImuFault();
+  }
+
+  imu.setAccelRange(LSM6DSO32_ACCEL_RANGE_8_G);
+  imu.setGyroRange(LSM6DS_GYRO_RANGE_250_DPS);
+  imu.setAccelDataRate(LSM6DS_RATE_12_5_HZ);
+  imu.setGyroDataRate(LSM6DS_RATE_12_5_HZ);
+}
+
+void startReleaseTimer() {
+  releaseTimerStart = millis();
+  releaseTimerRunning = true;
+}
+
+void writeServoAngle(int angle) {
+  angle = constrain(angle, 0, 180);
+
+  uint32_t pulseWidth = map(angle, 0, 180, SERVO_MIN_US, SERVO_MAX_US);
+  uint32_t dutyMax = (1UL << SERVO_RES_BITS) - 1UL;
+  uint32_t duty = (pulseWidth * (dutyMax + 1UL)) / SERVO_PERIOD_US;
+  if (duty > dutyMax) {
+    duty = dutyMax;
+  }
+
+  ledcWrite(SERVO_CHANNEL, duty);
+}
+
+void showImuFault() {
+  while (true) {
+    digitalWrite(LED_RED_PIN, HIGH);
+    digitalWrite(LED_GREEN_PIN, LOW);
+    delay(100);
+    digitalWrite(LED_RED_PIN, LOW);
+    digitalWrite(LED_GREEN_PIN, HIGH);
+    delay(100);
   }
 }
 
-// Moves clockwise to absolute target (target > current)
-void cw(Servo& a, int target) {
-  int pos = a.read();
-  for (int i = pos; i <= target; i++) {
-    a.write(i);
-    delay(1);
-  }
-}
-
-// Moves counterclockwise to absolute target (target < current)
-void ccw(Servo& a, int target) {
-  int pos = a.read();
-  for (int i = pos; i >= target; i--) {
-    a.write(i);
-    delay(1);
-  }
-}
-
-// Holds / returns to neutral position
-void neutral(Servo& s, int neutral_pos) {
-  int pos = s.read();
-  if (pos < neutral_pos) {
-    for (int i = pos; i <= neutral_pos; i++) {
-      s.write(i);
-      delay(10);
-    }
-  } else if (pos > neutral_pos) {
-    for (int i = pos; i >= neutral_pos; i--) {
-      s.write(i);
-      delay(10);
-    }
-  }
-}
-
-void startTimer() {
-    startTime = millis();
-    timerRunning = true;
+void updateTimerLed() {
+  bool ledOn = ((millis() / 200UL) & 1UL) != 0;
+  digitalWrite(LED_RED_PIN, ledOn ? HIGH : LOW);
+  digitalWrite(LED_GREEN_PIN, LOW);
 }

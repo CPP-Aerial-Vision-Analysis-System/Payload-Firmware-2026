@@ -1,4 +1,3 @@
-//servo_wiggle.cpp
 #include <Arduino.h>
 
 
