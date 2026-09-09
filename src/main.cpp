@@ -13,7 +13,7 @@ static const int SERVO_RES_BITS = 12;
 static const int SERVO_MIN_US = 500;
 static const int SERVO_MAX_US = 2500;
 static const int SERVO_ARMED_ANGLE = 0;
-static const int SERVO_RELEASE_ANGLE = 180;
+static const int SERVO_RELEASE_ANGLE = 80;
 static const uint32_t SERVO_PERIOD_US = 20000;
 
 static const int RELEASE_PIN = 5; // LOW means not released / not armed.
