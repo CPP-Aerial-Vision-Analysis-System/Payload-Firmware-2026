@@ -41,10 +41,10 @@ void showImuFault();
 void updateTimerLed();
 
 void setup() {
-  Serial.begin(115200);
+  //Serial.begin(115200);
 
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
-  Serial.setTxTimeoutMs(0);
+  //Serial.setTxTimeoutMs(0);
 #endif
 
   configureStatusLeds();
@@ -62,12 +62,14 @@ void loop() {
   sensors_event_t temp;
 
   imu.getEvent(&accel, &gyro, &temp);
-
-  float accelZ = accel.acceleration.z;
+  //float gyroX = gyro.gyro.x;
+  //float gyroY = gyro.gyro.y;
+  //float gyroZ = gyro.gyro.z;
+  //float accelZ = accel.acceleration.z;
   bool armed = digitalRead(RELEASE_PIN) == HIGH;
 
-  if (armed && fabsf(accelZ) < FREE_FALL_THRESHOLD && !releaseTriggered) {
-    Serial.println("Free Fall Detected | Timer started");
+  if (armed && !releaseTriggered){//fabsf(accelZ) < FREE_FALL_THRESHOLD ) {
+    //Serial.println("Free Fall Detected | Timer started");
     releaseTriggered = true;
     startReleaseTimer();
   }
@@ -76,14 +78,20 @@ void loop() {
     releaseTimerRunning = false;
     digitalWrite(LED_RED_PIN, LOW);
     digitalWrite(LED_GREEN_PIN, HIGH);
-    Serial.println("Parachute Released");
+    //Serial.println("Parachute Released");
     writeServoAngle(SERVO_RELEASE_ANGLE);
   } else if (releaseTimerRunning) {
     updateTimerLed();
   }
 
-  Serial.print("Accel: ");
-  Serial.println(accelZ);
+  //Serial.print("Accel: ");
+  //Serial.println(accelZ);
+  //Serial.print("Gyro X: ");
+  //Serial.println(gyroX);
+  //Serial.print("Gyro Y: ");
+  //Serial.println(gyroY);
+  //Serial.print("Gyro Z: ");
+  //Serial.println(gyroZ);
 }
 
 void configureStatusLeds() {
