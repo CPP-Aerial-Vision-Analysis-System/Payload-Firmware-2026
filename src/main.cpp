@@ -23,7 +23,7 @@ static const int I2C_SCL_PIN = 14;
 static const int LED_RED_PIN = 11;
 static const int LED_GREEN_PIN = 10;
 
-static const uint32_t RELEASE_DELAY_MS = 2000;
+static const uint32_t RELEASE_DELAY_MS = 1700;
 static const float FREE_FALL_THRESHOLD = 0.3F;
 
 //Adafruit_LSM6DSO32 imu;
@@ -72,14 +72,17 @@ void loop() {
     //Serial.println("Free Fall Detected | Timer started");
     releaseTriggered = true;
     startReleaseTimer();
+    //Serial.println("Free Fall Detected | Timer started");
+    //Serial.println(millis());
   }
 
   if (releaseTimerRunning && millis() - releaseTimerStart >= RELEASE_DELAY_MS) {
     releaseTimerRunning = false;
     digitalWrite(LED_RED_PIN, LOW);
     digitalWrite(LED_GREEN_PIN, HIGH);
-    //Serial.println("Parachute Released");
     writeServoAngle(SERVO_RELEASE_ANGLE);
+    //Serial.println("Parachute Released");
+    //Serial.println(millis());
   } else if (releaseTimerRunning) {
     updateTimerLed();
   }
