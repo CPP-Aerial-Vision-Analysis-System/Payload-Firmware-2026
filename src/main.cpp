@@ -23,7 +23,7 @@ static const int I2C_SCL_PIN = 14;
 static const int LED_RED_PIN = 11;
 static const int LED_GREEN_PIN = 10;
 
-static const uint32_t RELEASE_DELAY_MS = 1700;
+static const uint32_t RELEASE_DELAY_MS = 2000;
 static const float FREE_FALL_THRESHOLD = 0.3F;
 
 //Adafruit_LSM6DSO32 imu;
