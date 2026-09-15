@@ -26,7 +26,7 @@ static const int LED_GREEN_PIN = 10;
 static const uint32_t RELEASE_DELAY_MS = 2000;
 static const float FREE_FALL_THRESHOLD = 0.3F;
 
-Adafruit_LSM6DSO32 imu;
+//Adafruit_LSM6DSO32 imu;
 
 unsigned long releaseTimerStart = 0;
 bool releaseTimerRunning = false;
@@ -34,10 +34,10 @@ bool releaseTriggered = false;
 
 void configureStatusLeds();
 void configureServo();
-void configureImu();
+//void configureImu();
 void startReleaseTimer();
 void writeServoAngle(int angle);
-void showImuFault();
+//void showImuFault();
 void updateTimerLed();
 
 void setup() {
@@ -53,15 +53,15 @@ void setup() {
   pinMode(RELEASE_PIN, INPUT_PULLUP);
 
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-  configureImu();
+  //configureImu();
 }
 
 void loop() {
-  sensors_event_t accel;
-  sensors_event_t gyro;
-  sensors_event_t temp;
+  //sensors_event_t accel;
+  //sensors_event_t gyro;
+  //sensors_event_t temp;
 
-  imu.getEvent(&accel, &gyro, &temp);
+  //imu.getEvent(&accel, &gyro, &temp);
   //float gyroX = gyro.gyro.x;
   //float gyroY = gyro.gyro.y;
   //float gyroZ = gyro.gyro.z;
@@ -107,6 +107,7 @@ void configureServo() {
   writeServoAngle(SERVO_ARMED_ANGLE);
 }
 
+/*
 void configureImu() {
   if (!imu.begin_I2C()) {
     showImuFault();
@@ -117,6 +118,7 @@ void configureImu() {
   imu.setAccelDataRate(LSM6DS_RATE_12_5_HZ);
   imu.setGyroDataRate(LSM6DS_RATE_12_5_HZ);
 }
+*/
 
 void startReleaseTimer() {
   releaseTimerStart = millis();
@@ -136,6 +138,7 @@ void writeServoAngle(int angle) {
   ledcWrite(SERVO_CHANNEL, duty);
 }
 
+/*
 void showImuFault() {
   while (true) {
     digitalWrite(LED_RED_PIN, HIGH);
@@ -146,6 +149,7 @@ void showImuFault() {
     delay(100);
   }
 }
+  */
 
 void updateTimerLed() {
   bool ledOn = ((millis() / 200UL) & 1UL) != 0;
